@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SketchPad — Drawing App</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',system-ui,sans-serif}
+body{height:100vh;display:flex;flex-direction:column;background:#f8fafc;overflow:hidden}
+.toolbar{display:flex;align-items:center;gap:14px;padding:12px 18px;background:#fff;border-bottom:1px solid #e2e8f0;flex-wrap:wrap}
+.toolbar h1{font-size:1.05rem;color:#0f172a;margin-right:8px}
+.colors{display:flex;gap:7px}
+.swatch{width:28px;height:28px;border-radius:50%;cursor:pointer;border:2px solid transparent;transition:transform .15s}
+.swatch:hover{transform:scale(1.15)}
+.swatch.on{border-color:#0f172a;box-shadow:0 0 0 2px #fff,0 0 0 4px #0f172a}
+label{font-size:.8rem;color:#64748b;display:flex;align-items:center;gap:8px}
+input[type=range]{accent-color:#6366f1}
+.toolbar button{padding:8px 16px;border:1px solid #e2e8f0;background:#fff;border-radius:9px;cursor:pointer;font-size:.85rem;font-weight:600;color:#334155}
+.toolbar button:hover{background:#f1f5f9}
+.toolbar button.primary{background:#6366f1;color:#fff;border-color:#6366f1}
+canvas{flex:1;cursor:crosshair;touch-action:none;background:#fff}
+</style>
+</head>
+<body>
+<div class="toolbar">
+<h1>🎨 SketchPad</h1>
+<div class="colors" id="colors"></div>
+<label>Size <input type="range" id="size" min="1" max="40" value="6"> <span id="sizeV">6</span>px</label>
+<button onclick="undo()">↩ Undo</button>
+<button onclick="clearAll()">Clear</button>
+<button class="primary" onclick="save()">⬇ Save PNG</button>
+</div>
+<canvas id="c"></canvas>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d');
+const COLORS=['#0f172a','#ef4444','#f97316','#eab308','#22c55e','#06b6d4','#6366f1','#ec4899','#ffffff'];
+let color=COLORS[0],drawing=false,strokes=[],cur=null;
+function resize(){
+const img=cur?null:null;
+c.width=c.offsetWidth*devicePixelRatio;c.height=c.offsetHeight*devicePixelRatio;
+x.scale(devicePixelRatio,devicePixelRatio);redraw();
+}
+function swatches(){
+const d=document.getElementById('colors');
+COLORS.forEach(cl=>{
+const s=document.createElement('div');s.className='swatch'+(cl===color?' on':'');s.style.background=cl;
+if(cl==='#ffffff')s.style.border='2px solid #cbd5e1';
+s.onclick=()=>{color=cl;document.querySelectorAll('.swatch').forEach(e=>e.classList.remove('on'));s.classList.add('on')};
+d.appendChild(s);
+});
+}
+function pos(e){
+const r=c.getBoundingClientRect();
+const p=e.touches?e.touches[0]:e;
+return{x:p.clientX-r.left,y:p.clientY-r.top};
+}
+function start(e){drawing=true;const p=pos(e);cur={color,size:+document.getElementById('size').value,pts:[p]};strokes.push(cur)}
+function move(e){
+if(!drawing)return;e.preventDefault();
+cur.pts.push(pos(e));redraw();
+}
+function end(){drawing=false;cur=null}
+function redraw(){
+x.clearRect(0,0,c.offsetWidth,c.offsetHeight);
+x.lineCap='round';x.lineJoin='round';
+for(const s of strokes){
+x.strokeStyle=s.color;x.lineWidth=s.size;
+x.beginPath();
+s.pts.forEach((p,i)=>i?x.lineTo(p.x,p.y):x.moveTo(p.x,p.y));
+if(s.pts.length===1)x.lineTo(s.pts[0].x+.1,s.pts[0].y);
+x.stroke();
+}
+}
+function undo(){strokes.pop();redraw()}
+function clearAll(){if(confirm('Clear the whole canvas?')){strokes=[];redraw()}}
+function save(){
+const tmp=document.createElement('canvas');
+tmp.width=c.offsetWidth;tmp.height=c.offsetHeight;
+const t=tmp.getContext('2d');
+t.fillStyle='#fff';t.fillRect(0,0,tmp.width,tmp.height);
+t.drawImage(c,0,0,tmp.width,tmp.height);
+const a=document.createElement('a');a.href=tmp.toDataURL('image/png');a.download='sketch.png';a.click();
+}
+document.getElementById('size').oninput=e=>document.getElementById('sizeV').textContent=e.target.value;
+c.addEventListener('mousedown',start);c.addEventListener('mousemove',move);window.addEventListener('mouseup',end);
+c.addEventListener('touchstart',start,{passive:false});c.addEventListener('touchmove',move,{passive:false});c.addEventListener('touchend',end);
+window.addEventListener('resize',resize);
+swatches();resize();
+</script>
+</body>
+</html>
